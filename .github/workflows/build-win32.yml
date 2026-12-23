@@ -1,0 +1,32 @@
+name: Build 32-bit Windows EXE
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+
+      - name: Build 32-bit EXE with Nativefier
+        run: |
+          npx nativefier@48.0.0 `
+            --name "YvMusicLounge"
+            --platform windows `
+            --arch ia32 `
+            --electron-version 18.3.15 `
+            "https://yvmusiclounge.lovable.app" `
+            out
+
+      - name: Zip output folder
+        run: Compress-Archive -Path "out\*" -DestinationPath "MyApp-win32.zip"
+
+      - name: Upload 32-bit build
+        uses: actions/upload-artifact@v4
+        with:
+          name: YVMUSICLOUNGE
+          path: MYVMUSICLOUNGE32bit.zip
