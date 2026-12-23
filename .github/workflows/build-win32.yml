@@ -1,4 +1,4 @@
-name: Build Classic 32-bit Win32 EXE
+name: Build 32-bit ASCII Talking Cow EXE
 
 on:
   workflow_dispatch:
@@ -10,78 +10,50 @@ jobs:
       - name: Install 32-bit MinGW compiler
         run: sudo apt-get update && sudo apt-get install -y gcc-mingw-w64-i686
 
-      - name: Compile YvMusicLounge.exe
+      - name: Compile cowsay.exe
         run: |
           cat << 'EOF' > main.c
-          #include <windows.h>
-          #include <shellapi.h>
+          #include <stdio.h>
+          #include <string.h>
 
-          #define APP_URL "https://yvmusiclounge.lovable.app"
-          #define ID_OPEN_BTN 101
-
-          LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
-              switch (msg) {
-                  case WM_CREATE:
-                      CreateWindowA(
-                          "STATIC",
-                          "Yv Music Lounge\n\n" APP_URL,
-                          WS_VISIBLE | WS_CHILD | SS_CENTER,
-                          20, 25, 340, 60,
-                          hwnd, NULL, NULL, NULL
-                      );
-                      CreateWindowA(
-                          "BUTTON",
-                          "Open Yv Music Lounge",
-                          WS_VISIBLE | WS_CHILD | BS_DEFPUSHBUTTON,
-                          90, 100, 200, 36,
-                          hwnd, (HMENU)ID_OPEN_BTN, NULL, NULL
-                      );
-                      return 0;
-
-                  case WM_COMMAND:
-                      if (LOWORD(wParam) == ID_OPEN_BTN) {
-                          ShellExecuteA(hwnd, "open", APP_URL, NULL, NULL, SW_SHOWNORMAL);
-                      }
-                      return 0;
-
-                  case WM_DESTROY:
-                      PostQuitMessage(0);
-                      return 0;
-              }
-              return DefWindowProcA(hwnd, msg, wParam, lParam);
+          static void print_cowsay(const char *msg) {
+              size_t len = strlen(msg);
+              printf("\n ");
+              for (size_t i = 0; i < len + 2; i++) putchar('_');
+              printf("\n< %s >\n ", msg);
+              for (size_t i = 0; i < len + 2; i++) putchar('-');
+              printf("\n");
+              printf("        \\   ^__^\n");
+              printf("         \\  (oo)\\_______\n");
+              printf("            (__)\\       )\\/\\\n");
+              printf("                ||----w |\n");
+              printf("                ||     ||\n\n");
           }
 
-          int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
-              WNDCLASSA wc = {0};
-              wc.lpfnWndProc = WndProc;
-              wc.hInstance = hInst;
-              wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
-              wc.lpszClassName = "YvMusicLoungeWin32";
-              RegisterClassA(&wc);
+          int main(void) {
+              char buf[256];
+              print_cowsay("Moo! Welcome to Yv Music Lounge.");
 
-              HWND hwnd = CreateWindowA(
-                  "YvMusicLoungeWin32",
-                  "Yv Music Lounge",
-                  WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
-                  CW_USEDEFAULT, CW_USEDEFAULT, 400, 195,
-                  NULL, NULL, hInst, NULL
-              );
-              ShowWindow(hwnd, nShow);
-              UpdateWindow(hwnd);
-
-              MSG msg;
-              while (GetMessageA(&msg, NULL, 0, 0)) {
-                  TranslateMessage(&msg);
-                  DispatchMessageA(&msg);
+              for (;;) {
+                  printf("Say something (or type quit): ");
+                  fflush(stdout);
+                  if (!fgets(buf, sizeof(buf), stdin)) break;
+                  buf[strcspn(buf, "\r\n")] = '\0';
+                  if (strcmp(buf, "quit") == 0) break;
+                  if (buf[0] == '\0') {
+                      print_cowsay("Moo!");
+                  } else {
+                      print_cowsay(buf);
+                  }
               }
               return 0;
           }
           EOF
           mkdir -p out
-          i686-w64-mingw32-gcc main.c -o out/YvMusicLounge.exe -mwindows -lshell32
+          i686-w64-mingw32-gcc main.c -o out/cowsay.exe
 
       - name: Upload 32-bit EXE
         uses: actions/upload-artifact@v7
         with:
-          name: YvMusicLounge-win32
-          path: out/YvMusicLounge.exe
+          name: cowsay-win32
+          path: out/cowsay.exe
