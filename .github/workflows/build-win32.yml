@@ -32,7 +32,7 @@ jobs:
 
           int main(void) {
               char buf[256];
-              print_cowsay("Moo! Welcome to Yv Music Lounge.");
+              print_cowsay("Welcome to the magical talking cow");
 
               for (;;) {
                   printf("Say something (or type quit): ");
