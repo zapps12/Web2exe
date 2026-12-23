@@ -1,33 +1,87 @@
-name: Build 32-bit Windows EXE
+name: Build Classic 32-bit Win32 EXE
 
 on:
   workflow_dispatch:
 
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     steps:
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: '18'
-          package-manager-cache: false
+      - name: Install 32-bit MinGW compiler
+        run: sudo apt-get update && sudo apt-get install -y gcc-mingw-w64-i686
 
-      - name: Build 32-bit EXE with Nativefier
+      - name: Compile YvMusicLounge.exe
         run: |
-          npx nativefier@48.0.0 `
-            --name "YvMusicLounge" `
-            --platform windows `
-            --arch ia32 `
-            --electron-version 18.3.15 `
-            "https://yvmusiclounge.lovable.app" `
-            out
+          cat << 'EOF' > main.c
+          #include <windows.h>
+          #include <shellapi.h>
 
-      - name: Zip output folder
-        run: Compress-Archive -Path "out\*" -DestinationPath "YvMusicLounge-win32.zip"
+          #define APP_URL "https://yvmusiclounge.lovable.app"
+          #define ID_OPEN_BTN 101
 
-      - name: Upload 32-bit build
+          LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+              switch (msg) {
+                  case WM_CREATE:
+                      CreateWindowA(
+                          "STATIC",
+                          "Yv Music Lounge\n\n" APP_URL,
+                          WS_VISIBLE | WS_CHILD | SS_CENTER,
+                          20, 25, 340, 60,
+                          hwnd, NULL, NULL, NULL
+                      );
+                      CreateWindowA(
+                          "BUTTON",
+                          "Open Yv Music Lounge",
+                          WS_VISIBLE | WS_CHILD | BS_DEFPUSHBUTTON,
+                          90, 100, 200, 36,
+                          hwnd, (HMENU)ID_OPEN_BTN, NULL, NULL
+                      );
+                      return 0;
+
+                  case WM_COMMAND:
+                      if (LOWORD(wParam) == ID_OPEN_BTN) {
+                          ShellExecuteA(hwnd, "open", APP_URL, NULL, NULL, SW_SHOWNORMAL);
+                      }
+                      return 0;
+
+                  case WM_DESTROY:
+                      PostQuitMessage(0);
+                      return 0;
+              }
+              return DefWindowProcA(hwnd, msg, wParam, lParam);
+          }
+
+          int WINAPI WinMain(HINSTANCE hInst, HINSTANCE hPrev, LPSTR lpCmd, int nShow) {
+              WNDCLASSA wc = {0};
+              wc.lpfnWndProc = WndProc;
+              wc.hInstance = hInst;
+              wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
+              wc.lpszClassName = "YvMusicLoungeWin32";
+              RegisterClassA(&wc);
+
+              HWND hwnd = CreateWindowA(
+                  "YvMusicLoungeWin32",
+                  "Yv Music Lounge",
+                  WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
+                  CW_USEDEFAULT, CW_USEDEFAULT, 400, 195,
+                  NULL, NULL, hInst, NULL
+              );
+              ShowWindow(hwnd, nShow);
+              UpdateWindow(hwnd);
+
+              MSG msg;
+              while (GetMessageA(&msg, NULL, 0, 0)) {
+                  TranslateMessage(&msg);
+                  DispatchMessageA(&msg);
+              }
+              return 0;
+          }
+          EOF
+          mkdir -p out
+          i686-w64-mingw32-gcc main.c -o out/YvMusicLounge.exe -mwindows -lshell32
+
+      - name: Upload 32-bit EXE
         uses: actions/upload-artifact@v7
         with:
           name: YvMusicLounge-win32
-          path: YvMusicLounge-win32.zip
+          path: out/YvMusicLounge.exe
